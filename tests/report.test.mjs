@@ -34,9 +34,16 @@ test('paired report uses aggregates and identifies synthetic samples in both lan
 test('report ignores raw rows and rejects strings in numeric or version fields', () => {
   const res = compare([baseline, target], filters);
   res.first.write = res.last.shortShare = res.delta = 'secret';
+  res.gapFilter = 'secret-gap-label';
+  res.gapStats.target.filtered.unknown = {
+    count: 'secret-session', totalWrite: 'private.jsonl', meanWrite: '1796054400000',
+  };
+  res.gapStats.target.analyzed['secret-bucket'] = {count: 111};
   const bad = { before: '2.1.339\n# secret', after: '2.1.346-secret', role: 'secret', model: 'secret' };
   const text = markdownReport(res, bad, { ...stats, files: 'secret', path: 'secret' }, false);
   assert.doesNotMatch(text, /secret|private|987645|1796054400000|2\.1\.33|2\.1\.34/);
+  const en = markdownReport(res, bad, stats, false, 'en');
+  assert.doesNotMatch(en, /secret|private|987645|1796054400000/);
   assert.doesNotMatch(render([baseline, target]), /secret|private|987645|1796054400000/);
 });
 

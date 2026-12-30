@@ -24,7 +24,14 @@ TraceFold is an offline browser tool for comparing Claude Code cache usage acros
 1. Choose **Import logs**. Select UTF-8 `.jsonl` or `.ndjson` session files from the same project before and after an update. You can also choose the project folder. If you changed your Claude Code data directory, use its corresponding `projects` folder.
 2. Select a baseline on the left and a target on the right. Filter by model and role as needed. With one version, the app shows that version's metrics and largest writes.
 3. Turn on **Match requests** to pair requests in the same project, model, and role with similar input context sizes. Read the number of matched pairs before drawing conclusions. Turn matching off to compare the full filtered samples and see whether the number of requests also changed.
-4. Choose **Export report** to preview and download the Markdown summary. The report includes version numbers, filter scope, and aggregate usage. Filenames and row locations appear only in the local **Top writes** table. To start over, choose **Clear logs and load demo** or reload the page.
+4. Choose **Export report** to preview and download the Markdown summary. It includes version numbers, filter settings, and aggregate usage by gap group. Filenames, row locations, and individual response gaps appear only in the local **Top writes** table. To start over, choose **Clear logs and load demo** or reload the page.
+
+## Compare by response gap
+
+- **Response gap** filters both version samples and also works in single-version mode. The four groups are under 5 minutes, at least 5 and under 60 minutes, at least 60 minutes, and unknown. The millisecond boundaries are applied before any display formatting. **All gaps** keeps all four groups available.
+- **Match by response gap** starts off. With two versions and **Match requests** on, it also requires matched requests to share a gap group. Two unknown gaps can pair with each other. The **Method** tab shows request count, total writes, and mean writes per request for each version and group. If matching is on, each cell shows filtered → analyzed. With matching off, all filtered requests enter the analysis.
+- TraceFold measures gaps once during import, between adjacent valid responses in source order within a file, project, and session. The main session and each identified subagent have separate sequences. A duplicate response counts once and takes its gap from the retained occurrence. Copies can serve as timing references in their own files. A file starts a new fragment. The first response, missing or backwards timestamps, and unidentified projects, sessions, or subagents yield unknown gaps. Changing filters leaves these measurements intact.
+- Adjacent responses can span versions or models. A gap is an approximate clue and cannot establish cache expiry or continued validity. A model switch can affect reuse. The current write lifetime cannot establish the previous cache lifetime.
 
 ## How to read the comparison
 
