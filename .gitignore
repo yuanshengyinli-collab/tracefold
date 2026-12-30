@@ -1,0 +1,16 @@
+# Generated offline builds are available from GitHub Releases.
+/TraceFold.html
+/TraceFold.en.html
+/TraceFold-MVP.zip
+
+# Local research and session data
+/research/
+/市场调研.html
+*.jsonl
+*.ndjson
+
+# Local tooling
+/node_modules/
+.env
+.env.*
+*.log

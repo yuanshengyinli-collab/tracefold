@@ -1,0 +1,74 @@
+<!doctype html>
+<!-- LICENSE -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__HASH__'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>TraceFold · Claude Code 用量对比</title>
+  <link rel="icon" href="data:,">
+  <style>/* CSS */</style>
+</head>
+<body>
+  <header><div class="wrap bar">
+    <div class="brand"><i data-i="layers"></i>TraceFold</div>
+    <span class="lock"><i data-i="shield"></i>本地处理</span>
+    <button id="help" title="使用说明"><i data-i="book"></i><span>使用说明</span></button>
+    <button class="primary" id="import"><i data-i="upload"></i>导入日志</button>
+  </div></header>
+  <main class="wrap">
+    <div class="heading">
+      <div><div class="title"><h1>用量对比</h1><span id="source"></span></div>
+        <p class="sub">对比 Claude Code 不同版本的缓存写入和读取。</p></div>
+      <button id="export" aria-label="导出报告"><i data-i="download"></i><span>导出报告</span></button>
+    </div>
+    <div class="filters" role="group" aria-label="筛选与匹配">
+      <div class="versions">
+        <label class="select"><span class="dot base"></span><select id="before" aria-label="基准版本"></select><i data-i="down"></i></label>
+        <button class="bare" id="swap" title="交换两个版本" aria-label="交换两个版本"><i data-i="swap"></i></button>
+        <label class="select"><span class="dot"></span><select id="after" aria-label="对照版本"></select><i data-i="down"></i></label>
+      </div>
+      <div class="line"></div>
+      <div class="scope">
+        <label class="select"><select id="model" aria-label="模型"></select><i data-i="down"></i></label>
+        <label class="select"><select id="role" aria-label="角色"><option value="">全部角色</option><option value="main">主会话</option><option value="sub">子代理</option></select><i data-i="down"></i></label>
+      </div>
+      <label class="toggle"><input id="matched" type="checkbox" role="switch"><span></span>匹配相似请求</label>
+    </div>
+    <div id="notice" hidden></div>
+    <div class="overview">
+      <section class="trend">
+        <div class="metrichead">
+          <div><h2>每次请求的缓存写入<button id="explain" aria-label="查看指标说明" class="bare"><i data-i="info"></i></button></h2>
+            <div id="figure" aria-live="polite"></div></div>
+          <div id="legend"></div>
+        </div>
+        <div id="chart"></div>
+      </section>
+      <section class="diagnosis">
+        <h2><i data-i="activity"></i>诊断摘要</h2>
+        <div id="summary"></div>
+        <h3><i data-i="info"></i>建议</h3>
+        <p id="advice"></p>
+      </section>
+    </div>
+    <nav aria-label="分析明细">
+      <button data-tab="metrics" aria-pressed="true">指标明细</button>
+      <button data-tab="spikes" aria-pressed="false">大额写入</button>
+      <button data-tab="sample" aria-pressed="false">样本说明</button>
+    </nav>
+    <section id="details"></section>
+    <footer><span><i data-i="shield"></i>仅在当前页面处理。统计无法还原订阅额度或实际账单。</span>
+      <button class="link" id="reset">恢复示例并清空日志</button></footer>
+  </main>
+  <dialog id="modal" aria-labelledby="dialogTitle">
+    <div class="dialoghead"><h2 id="dialogTitle"></h2><button class="bare" id="close" aria-label="关闭"><i data-i="close"></i></button></div>
+    <div id="body"></div>
+  </dialog>
+  <input type="file" id="files" hidden multiple accept=".jsonl,.ndjson">
+  <input type="file" id="folder" hidden webkitdirectory multiple>
+  <noscript>请在启用 JavaScript 的浏览器中打开。</noscript>
+  <script type="module">/* JS */</script>
+</body>
+</html>
