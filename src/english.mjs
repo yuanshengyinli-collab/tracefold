@@ -114,10 +114,10 @@ const copy = {
     '匹配相似请求': 'Request matching',
     '先按工作目录、模型和主会话或子代理分组，再按输入上下文长度排序，一对一取样。较长的一侧不得超过较短侧的 1.25 倍。项目、模型或输入计数未知的请求不配对。缺少工作目录时尝试用项目文件夹识别。': 'TraceFold groups requests by working directory, model and role, sorts by input context size and pairs them one-to-one. The larger context can be at most 1.25 times the smaller one. If the working directory is missing, TraceFold tries the project folder. Matching skips requests with unknown projects, models or input counts.',
     '上下文长度 = 未缓存输入 + 缓存读取 + 缓存写入。折线最多分 10 组，按上下文从小到大排列，纵轴是各组的平均缓存写入。匹配时按双方平均长度排序，否则分别排序。横轴不代表时间。': 'Input context = uncached input + cache reads + cache writes. Each point shows mean writes in one of up to 10 groups, ordered by context size. Matched pairs use their average context size. Unmatched samples are sorted separately. The horizontal axis does not show time.',
-    '对整批日志去重后，按同一文件内的源行顺序计算相邻有效响应之间的时间差。只比较同一项目和会话，主会话及各子代理分别计算。版本、模型、角色和间隔筛选沿用这次计算。':
-      'After deduplicating the import, TraceFold measures elapsed time between adjacent valid responses in file order. The responses must be in the same project and session, with separate sequences for the main session and each subagent. Filters reuse these measurements.',
-    '按原始毫秒分为小于 5 分钟、5 分钟起至不足 60 分钟、60 分钟及以上，以及未知。每个文件视为独立片段。片段或会话的首条、相邻时间缺失或倒退、项目或子代理身份不明时归为未知。':
-      'Groups use the original milliseconds. A gap is under 5 minutes, from 5 minutes up to 60 exclusive, at least 60 minutes, or unknown. Each file is a separate fragment. First responses, missing or backwards timestamps, and unidentified projects or subagents yield unknown gaps.',
+    '按同一文件的源行顺序计算相邻有效响应之间的时间差。只比较同一项目和会话，主会话及各子代理分别计算。重叠文件中的同一响应只计一次用量，在各自文件中仍可作为相邻响应的时间参照。切换筛选沿用已计算的间隔。':
+      'TraceFold measures elapsed time between adjacent valid responses in file order within a project and session. The main session and each subagent have separate sequences. A response in overlapping files counts once toward usage and can serve as a timing reference within each file. Filters reuse these measurements.',
+    '按原始毫秒分为小于 5 分钟、5 分钟起至不足 60 分钟、60 分钟及以上，以及未知。每个文件视为独立片段。片段或会话的首条、相邻时间缺失或倒退、项目、会话或子代理身份不明时归为未知。':
+      'Groups use the original milliseconds. A gap is under 5 minutes, at least 5 and under 60 minutes, at least 60 minutes, or unknown. Each file is a separate fragment. First responses, missing or backwards timestamps, and unidentified projects, sessions, or subagents yield unknown gaps.',
     '间隔筛选可单独使用。按时间间隔匹配默认关闭，开启后只在同一间隔组配对。未知组内的配对只表示双方都缺少可计算的间隔。':
       'The gap filter works independently. Matching by gap is off by default. When enabled, it pairs only within a gap group. An unknown-gap pair means neither response has a measurable gap.',
     '相邻响应可跨版本或模型。间隔只能作为近似线索，无法证明缓存已过期或仍然有效。模型切换可能影响缓存复用，本次写入的时长无法推知上一条的有效期。':

@@ -130,8 +130,8 @@ export function markdownReport(res, filters, stats, demo, lang = 'zh') {
   if (stats.noId > 0) totals.push([t('无法去重', 'no deduplication key'), stats.noId]);
   if (stats.ttlMismatch > 0) totals.push([t('时长分项不符', 'TTL mismatches'), stats.ttlMismatch]);
   output.push(`- ${t('全部导入', 'Entire import')} · ${totals.map(([k, v]) => `${k} ${count(v)}`).join(' · ')}`,
-    t('- 间隔按去重后同一文件与会话中相邻有效响应的时间差分组。间隔只供参考。模型切换和本次写入时长都无法说明前一次缓存是否仍有效。',
-      '- Gaps measure elapsed time between adjacent valid responses within a file and session after deduplication. A model switch can affect reuse. Neither the gap nor the current write lifetime establishes when the previous cache expired.'),
+    t('- 间隔按同一文件与会话中相邻有效响应的时间差分组。重复响应只计一次用量。间隔只供参考，无法用来证明缓存已过期。模型切换可能影响复用，本次写入时长无法推知前一次缓存的有效期。',
+      '- Gaps measure elapsed time between adjacent valid responses within a file and session. Duplicate responses count once toward usage. A gap cannot establish cache expiry. A model switch can affect reuse, and a current write lifetime cannot establish the preceding cache lifetime.'),
     t('- 破折号表示缺失或不适用。本地 token 数无法还原订阅扣费，也无法单独证明版本导致了变化。',
       '- A dash indicates unavailable or inapplicable data. Local token counts cannot establish subscription charges or causation.'),
     t('- 请在同一任务下复测，核对缓存写入、上下文压缩和工具配置。',

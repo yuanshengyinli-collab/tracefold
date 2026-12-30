@@ -24,7 +24,7 @@ function draw() {
   showTab(tab);
 }
 function setBatch(parsed, names, demo = false) {
-  const rows = addGaps(parsed.rows);
+  const rows = addGaps(parsed.rows, parsed.otherOccurrences);
   data = {rows, stats: parsed.stats, names, demo: demo || !!parsed.stats.hasExample};
   const versions = versionsOf(rows).filter(Boolean);
   const before = versions.at(-2) ?? null, after = versions.at(-1) ?? '';

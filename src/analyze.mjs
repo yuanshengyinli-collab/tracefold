@@ -148,11 +148,12 @@ export function spikes(result) {
   // Gaps must be measured against the original stream, before matching/filtering.
   return result.b.slice().sort((a,b) => b.write - a.write).slice(0, 12);
 }
-export function addGaps(rows) {
+export function addGaps(rows, otherOccurrences = []) {
   const last = new Map();
   // Each file is a fragment. Use source order so an undated response breaks the
   // chain, and never connect the start of one fragment to a different file.
-  for (const row of rows.slice().sort((a, b) => a.file - b.file || a.line - b.line)) {
+  const sourceRows = [...rows, ...otherOccurrences].sort((a, b) => a.file - b.file || a.line - b.line);
+  for (const row of sourceRows) {
     row.gapMs = null;
     if (!row.project || !row.session) continue;
     const stream = JSON.stringify([row.file, row.project, row.session, row.role]);

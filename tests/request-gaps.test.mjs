@@ -15,7 +15,7 @@ function importRequests(fragments, paths) {
     parser.push(JSON.stringify(row), file + 1, line + 1, paths?.[file] ?? 'sample-private-log.jsonl');
   }));
   const parsed = parser.finish();
-  addGaps(parsed.rows);
+  addGaps(parsed.rows, parsed.otherOccurrences);
   return parsed;
 }
 
@@ -83,6 +83,58 @@ test('duplicate logs are collapsed before measuring a source stream', () => {
   assert.deepEqual(copied.rows, only.rows);
   assert.equal(only.rows.length, 12);
   assert.deepEqual(gapKeys(only.rows.slice(0, 6)), ['unknown', 'under5', 'under5', '5to60', '5to60', '60plus']);
+});
+
+test('an overlapping excerpt cannot erase the preceding response in the full file', () => {
+  const full = [usageRecord('earlier', firstTime, 10),
+    usageRecord('shared', firstTime + 59 * minute, 20),
+    usageRecord('later', firstTime + 63 * minute, 30)];
+  const excerpt = [structuredClone(full[1])];
+  // Cover exact copies and a separate fragment winning the usage deduplication.
+  for (const output of [25, 90]) {
+    excerpt[0].message.usage.output_tokens = output;
+    for (const files of [[full, excerpt], [excerpt, full]]) {
+      const {rows, stats} = importRequests(files);
+      assert.equal(stats.duplicates, 1);
+      assert.equal(rows.length, 3);
+      const later = rows.find(row => row.write === 30);
+      assert.equal(later.gapMs, 4 * minute);
+      assert.equal(gapGroup(later.gapMs), 'under5');
+      const shared = rows.find(row => row.write === 20);
+      const keptExcerpt = files[shared.file - 1] === excerpt;
+      assert.equal(shared.gapMs, keptExcerpt ? null : 59 * minute);
+    }
+  }
+});
+
+test('joining duplicate identities preserves the timing references in both original files', () => {
+  const a = usageRecord('shared', firstTime, 20);
+  const b = structuredClone(a);
+  b.message.id = undefined;
+  b.message.usage.output_tokens = 99;
+  b.requestId = 'sample-shared-request';
+  const bridge = {...a, requestId: b.requestId};
+  const first = [a, usageRecord('a-next', firstTime + 5 * minute, 40)];
+  const second = [b, usageRecord('b-next', firstTime + 60 * minute, 50)];
+  const {rows, stats} = importRequests([first, second, [bridge]]);
+  assert.equal(stats.duplicates, 2);
+  assert.equal(rows.length, 3);
+  assert.equal(rows.find(row => row.write === 40).gapMs, 5 * minute);
+  assert.equal(rows.find(row => row.write === 50).gapMs, 60 * minute);
+  assert.equal(rows.find(row => row.write === 20).gapMs, null);
+});
+
+test('responses without a session identity stay unknown without dropping their usage', () => {
+  const mixedFile = [
+    usageRecord('identified', firstTime, 20),
+    usageRecord('unidentified-1', firstTime + minute, 60, {sessionId: undefined}),
+    usageRecord('unidentified-2', firstTime + 2 * minute, 90, {sessionId: undefined}),
+  ];
+  const {rows} = importRequests([mixedFile]);
+  assert.deepEqual(gapKeys(rows), ['unknown', 'unknown', 'unknown']);
+  const res = compare(rows, {before: null, after: beforeVersion, gapFilter: 'unknown'});
+  assert.equal(res.last.count, 3);
+  assert.equal(res.last.totalWrite, 170);
 });
 
 test('gap matching controls long-pause mix without changing the default comparison', () => {

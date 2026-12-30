@@ -72,6 +72,16 @@ export function createParser() {
       || (b.read + b.write) - (a.read + a.write) || score(b) - score(a);
     return diff > 0 ? b : a;
   }
+
+  // Counts use one representative. Each source file still needs its own timing
+  // reference when the same response is present in overlapping fragments.
+  function keepFileOccurrence(entry, candidate) {
+    if (!entry.byFile && entry.row.file === candidate.file) return;
+    entry.byFile ??= new Map([[entry.row.file, entry.row]]);
+    const existing = entry.byFile.get(candidate.file);
+    entry.byFile.set(candidate.file, existing ? prefer(existing, candidate) : candidate);
+  }
+
   function retain(row, message, request, uuid) {
     const keys = [];
     if (message) keys.push('m:' + message);
@@ -89,6 +99,10 @@ export function createParser() {
         // A later fragment may link a message-only and a request-only fragment.
         if (a.keys.length < b.keys.length) entry = b;
         const other = entry === a ? b : a;
+        keepFileOccurrence(entry, other.row);
+        if (other.byFile) {
+          for (const occurrence of other.byFile.values()) keepFileOccurrence(entry, occurrence);
+        }
         entry.row = prefer(entry.row, other.row);
         records.delete(other);
         for (const key of other.keys) {
@@ -97,6 +111,7 @@ export function createParser() {
         }
         stats.duplicates++;
       }
+      keepFileOccurrence(entry, row);
       entry.row = prefer(entry.row, row);
     }
     for (const key of keys) {
@@ -139,11 +154,13 @@ export function createParser() {
       folderProjects.set(info.dir, known === undefined || known === project ? project : 0);
     }
     const agent = text(item.agentId);
+    const sessionId = text(item.sessionId);
     const role = info.sub || item.isSidechain === true || agent ? 'sub' : 'main';
     // An unnamed sidechain in a shared file could belong to any subagent.
-    const session = role === 'sub' && !agent && !info.sub ? 0 : numberFor(sessions, JSON.stringify([
-      text(item.sessionId) || fileNo, role, role === 'sub' ? agent || fileNo : null
-    ]));
+    const knownStream = sessionId && (role === 'main' || agent || info.sub);
+    const session = knownStream ? numberFor(sessions, JSON.stringify([
+      sessionId, role, role === 'sub' ? agent || fileNo : null
+    ])) : 0;
     const version = /^v?(\d{1,6}\.\d{1,6}\.\d{1,8})$/i.exec(text(item.version))?.[1] || '';
     const model = text(msg.model, 160);
     retain({
@@ -155,13 +172,25 @@ export function createParser() {
 
   function finish() {
     if (result) return result;
-    const rows = [];
-    for (const { row } of records) {
+    const rows = [], otherOccurrences = [];
+    function resolveProject(row) {
       const dir = files.get(row.file).dir;
       if (!row.project && dir) row.project = folderProjects.get(dir) ?? numberFor(projects, 'dir:' + dir);
+      return row;
+    }
+    for (const {row} of records) {
+      resolveProject(row);
       rows.push(row);
     }
-    result = { rows, stats };
+    for (const {row, byFile} of records) {
+      if (!byFile) continue;
+      for (const [file, occurrence] of byFile) {
+        if (file === row.file) continue;
+        const {line, project, session, role, time} = resolveProject(occurrence);
+        otherOccurrences.push({file, line, project, session, role, time});
+      }
+    }
+    result = { rows, stats, otherOccurrences };
     // Discard all private lookup keys once anonymous groups have been resolved.
     for (const map of [files, projects, sessions, folderProjects, aliases, records]) map.clear();
     return result;

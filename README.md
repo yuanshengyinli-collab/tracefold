@@ -28,11 +28,9 @@ TraceFold is an offline browser tool for comparing Claude Code cache usage acros
 
 ## Compare by response gap
 
-Use the source build below to try the response gap controls.
-
 - **Response gap** filters both version samples and also works in single-version mode. The four groups are under 5 minutes, at least 5 and under 60 minutes, at least 60 minutes, and unknown. The millisecond boundaries are applied before any display formatting. **All gaps** keeps all four groups available.
 - **Match by response gap** starts off. With two versions and **Match requests** on, it also requires matched requests to share a gap group. Two unknown gaps can pair with each other. The **Method** tab shows request count, total writes, and mean writes per request for each version and group. If matching is on, each cell shows filtered → analyzed. With matching off, all filtered requests enter the analysis.
-- TraceFold measures gaps once after deduplication, between adjacent valid responses in source order within a file, project, and session. The main session and each identified subagent have separate sequences. A file starts a new fragment. The first response, missing or backwards timestamps, and unidentified projects or subagents yield unknown gaps. Changing versions, models, roles, or the gap filter leaves these measurements intact.
+- TraceFold measures gaps once during import, between adjacent valid responses in source order within a file, project, and session. The main session and each identified subagent have separate sequences. A duplicate response counts once and takes its gap from the retained occurrence. Copies can serve as timing references in their own files. A file starts a new fragment. The first response, missing or backwards timestamps, and unidentified projects, sessions, or subagents yield unknown gaps. Changing filters leaves these measurements intact.
 - Adjacent responses can span versions or models. A gap is an approximate clue and cannot establish cache expiry or continued validity. A model switch can affect reuse. The current write lifetime cannot establish the previous cache lifetime.
 
 ## How to read the comparison
