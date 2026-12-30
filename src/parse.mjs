@@ -140,7 +140,8 @@ export function createParser() {
     }
     const agent = text(item.agentId);
     const role = info.sub || item.isSidechain === true || agent ? 'sub' : 'main';
-    const session = numberFor(sessions, JSON.stringify([
+    // An unnamed sidechain in a shared file could belong to any subagent.
+    const session = role === 'sub' && !agent && !info.sub ? 0 : numberFor(sessions, JSON.stringify([
       text(item.sessionId) || fileNo, role, role === 'sub' ? agent || fileNo : null
     ]));
     const version = /^v?(\d{1,6}\.\d{1,6}\.\d{1,8})$/i.exec(text(item.version))?.[1] || '';

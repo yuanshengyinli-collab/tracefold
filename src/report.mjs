@@ -1,3 +1,17 @@
+import { gapGroups } from './analyze.mjs';
+
+const gapLabels = {
+  all: ['全部间隔', 'All gaps'],
+  under5: ['小于 5 分钟', 'Under 5 min'],
+  '5to60': ['5 至不足 60 分钟', '5 to under 60 min'],
+  '60plus': ['60 分钟及以上', '60 min or more'],
+  unknown: ['间隔未知', 'Unknown gap'],
+};
+export function gapLabel(group, lang) {
+  const labels = Object.hasOwn(gapLabels, group) ? gapLabels[group] : gapLabels.all;
+  return labels[lang === 'en' ? 1 : 0];
+}
+
 // Deliberately allowlist fields. Never serialize result rows, filter values or parser stats.
 export function markdownReport(res, filters, stats, demo, lang = 'zh') {
   const en = lang === 'en';
@@ -9,7 +23,7 @@ export function markdownReport(res, filters, stats, demo, lang = 'zh') {
   const pct = n => valid(n) && n <= 100 ? `${format(n)}%` : '—';
   const version = v => typeof v === 'string' && /^\d{1,6}\.\d{1,6}\.\d{1,8}$/.test(v)
     ? v : t('未知', 'Unknown');
-  const { single, pair, first, last, rawA, rawB, delta } = res;
+  const { single, pair, first, last, rawA, rawB, delta, gapFilter, gapMatched, gapStats } = res;
   const role = filters.role === 'main' ? t('主会话', 'main')
     : filters.role === 'sub' ? t('子代理', 'subagents')
     : !filters.role ? t('全部角色', 'all roles') : t('未知角色', 'unknown role');
@@ -18,27 +32,36 @@ export function markdownReport(res, filters, stats, demo, lang = 'zh') {
   if (demo) output.push(t('> **合成示例，不能作为真实故障证据。**',
     '> **Synthetic demo. Do not submit as evidence of an incident.**'), '');
   output.push(`- ${t('筛选', 'Filters')} · ${model} · ${role}`);
+  output.push(`- ${t('间隔筛选', 'Gap filter')} · ${gapLabel(gapFilter, lang)}`,
+    `- ${t('按时间间隔匹配', 'Match by response gap')} · ${gapMatched ? t('开启', 'On') : t('关闭', 'Off')}`);
   if (single) {
     output.push(t('- 单版本统计，未做对比。', '- Single version. No comparison performed.'));
   } else if (pair) {
     output.push(t('- 同项目、模型和角色一对一匹配。两侧输入上下文长度中，较大值最多为较小值的 1.25 倍。',
       '- Paired one-to-one by project, model and role. Larger input context ≤ 1.25 × smaller input context.'));
+    if (gapMatched) output.push(t('- 仅在同一间隔组内配对。未知组的配对表示双方都缺少可计算间隔。',
+      '- Pairs share a gap group. A pair in the unknown group has no measurable gap on either side.'));
   } else {
     output.push(t('- 未配对。项目、模型、角色或上下文构成的变化会影响均值。',
       '- Unpaired. Changes in project, model, role or context mix can affect averages.'));
   }
 
-  const groups = single ? [[filters.after, rawB, last]]
-    : [[filters.before, rawA, first], [filters.after, rawB, last]];
+  const target = [filters.after, rawB, last, gapStats.target];
+  const groups = single ? [target] : [[filters.before, rawA, first, gapStats.baseline], target];
   const empty = groups.some(([, , s]) => !valid(s.count) || s.count === 0);
   const same = !single && filters.before === filters.after;
   output.push('');
   if (empty) {
-    output.push(pair && rawA > 0 && rawB > 0
-      ? t('**没有符合条件的配对。** 请核对项目、模型、角色和上下文长度。',
-        '**No qualifying pairs.** Check project, model, role and context length.')
-      : t('**筛选后缺少请求。** 请核对版本或调整筛选条件。',
+    if (pair && rawA > 0 && rawB > 0) {
+      output.push(gapMatched
+        ? t('**没有符合条件的配对。** 可调整筛选或关闭按时间间隔匹配。',
+          '**No qualifying pairs.** Adjust the filters or turn off gap matching.')
+        : t('**没有符合条件的配对。** 请核对项目、模型、角色和上下文长度。',
+          '**No qualifying pairs.** Check project, model, role and context length.'));
+    } else {
+      output.push(t('**筛选后缺少请求。** 请核对版本或调整筛选条件。',
         '**Missing requests after filtering.** Check the versions or adjust the filters.'));
+    }
   } else if (same) {
     output.push(t('两侧版本相同，请选择不同版本。', 'Both versions are identical. Select different versions.'));
   } else if (!single && first.write === 0) {
@@ -72,6 +95,24 @@ export function markdownReport(res, filters, stats, demo, lang = 'zh') {
         s => s.outputs > 0 ? `${format(s.output)} (${count(s.outputs)})` : '—'));
   }
 
+  output.push('', t('## 按响应间隔汇总', '## Response gap breakdown'), '',
+    pair
+      ? t('每格按「筛选后 → 纳入统计」显示。只有配对成功的请求纳入统计。',
+        'Each cell shows filtered → analyzed. The analysis includes paired requests only.')
+      : t('当前筛选后的请求全部纳入统计。', 'The analysis includes all filtered requests.'),
+    '',
+    t('| CLI 版本 | 响应间隔 | 请求数 | 写入总量 | 每请求平均写入 |',
+      '| CLI version | Response gap | Requests | Total writes | Mean writes per request |'),
+    '| --- | --- | ---: | ---: | ---: |');
+  for (const [v, , , side] of groups) {
+    for (const group of gapGroups) {
+      const filtered = side.filtered[group], analyzed = side.analyzed[group];
+      const cell = (key, render) => pair
+        ? `${render(filtered[key])} → ${render(analyzed[key])}` : render(analyzed[key]);
+      output.push(`| ${version(v)} | ${gapLabel(group, lang)} | ${cell('count', count)} | ${cell('totalWrite', count)} | ${cell('meanWrite', format)} |`);
+    }
+  }
+
   output.push('', t('## 数据质量与复核', '## Data quality and follow-up'), '');
   if (!empty && groups.some(([, , s]) => s.count < 10)) {
     output.push(t('- 样本中有版本不足 10 个请求，均值和 P95 容易受单次请求影响。',
@@ -89,6 +130,8 @@ export function markdownReport(res, filters, stats, demo, lang = 'zh') {
   if (stats.noId > 0) totals.push([t('无法去重', 'no deduplication key'), stats.noId]);
   if (stats.ttlMismatch > 0) totals.push([t('时长分项不符', 'TTL mismatches'), stats.ttlMismatch]);
   output.push(`- ${t('全部导入', 'Entire import')} · ${totals.map(([k, v]) => `${k} ${count(v)}`).join(' · ')}`,
+    t('- 间隔按去重后同一文件与会话中相邻有效响应的时间差分组。间隔只供参考。模型切换和本次写入时长都无法说明前一次缓存是否仍有效。',
+      '- Gaps measure elapsed time between adjacent valid responses within a file and session after deduplication. A model switch can affect reuse. Neither the gap nor the current write lifetime establishes when the previous cache expired.'),
     t('- 破折号表示缺失或不适用。本地 token 数无法还原订阅扣费，也无法单独证明版本导致了变化。',
       '- A dash indicates unavailable or inapplicable data. Local token counts cannot establish subscription charges or causation.'),
     t('- 请在同一任务下复测，核对缓存写入、上下文压缩和工具配置。',

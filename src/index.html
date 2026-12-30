@@ -36,6 +36,14 @@
       </div>
       <label class="toggle"><input id="matched" type="checkbox" role="switch"><span></span>匹配相似请求</label>
     </div>
+    <div class="gap-controls" role="group" aria-label="响应间隔选项">
+      <div class="gap-filter">
+        <label for="gapFilter">响应间隔</label>
+        <div class="select"><select id="gapFilter"></select><i data-i="down"></i></div>
+      </div>
+      <label class="toggle"><input id="matchGaps" type="checkbox" role="switch" aria-describedby="gap-match-help"><span></span>按时间间隔匹配</label>
+      <small id="gap-match-help" hidden>按时间间隔匹配需要两个版本，并启用「匹配相似请求」。间隔筛选仍可用。</small>
+    </div>
     <div id="notice" hidden></div>
     <div class="overview">
       <section class="trend">

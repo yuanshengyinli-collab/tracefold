@@ -1,19 +1,25 @@
 import { createParser } from './parse.mjs';
-import { versionsOf, addGaps, compare } from './analyze.mjs';
+import { versionsOf, addGaps, compare, gapGroups } from './analyze.mjs';
 import { sampleLog } from './demo.mjs';
-import { markdownReport } from './report.mjs';
+import { markdownReport, gapLabel } from './report.mjs';
 import { renderChart, icon, num } from './chart.mjs';
 import { id, versionTag, method, renderDetails, showResult, escapeText } from './view.mjs';
 
 const dialog = id('modal');
 let data, filters, result, tab, batch = 0;
 document.querySelectorAll('[data-i]').forEach(el => el.innerHTML = icon(el.dataset.i));
+const gapOptions = ['all', ...gapGroups].map(group => new Option(gapLabel(group, document.documentElement.lang), group));
+id('gapFilter').replaceChildren(...gapOptions);
 function showTab(next) {
   tab = next;
   renderDetails(tab, result, filters, data);
 }
 function draw() {
   result = compare(data.rows, filters);
+  const gapSwitch = id('matchGaps');
+  gapSwitch.disabled = !result.pair;
+  gapSwitch.checked = result.gapMatched;
+  id('gap-match-help').hidden = result.pair;
   showResult(result, filters, data);
   showTab(tab);
 }
@@ -23,7 +29,7 @@ function setBatch(parsed, names, demo = false) {
   const versions = versionsOf(rows).filter(Boolean);
   const before = versions.at(-2) ?? null, after = versions.at(-1) ?? '';
   const matched = before != null && rows.some(r => r.model && r.project && r.input != null);
-  filters = {before, after, matched, role:'', model:null};
+  filters = {before, after, matched, role:'', model:null, gapFilter:'all', matchGaps:false};
   tab = 'metrics';
   id('source').textContent = data.demo ? '示例数据' : '本地日志';
   id('source').classList.toggle('real', !data.demo);
@@ -38,6 +44,7 @@ function setBatch(parsed, names, demo = false) {
   }
   id('swap').disabled = id('matched').disabled = before == null;
   id('matched').checked = matched;
+  id('gapFilter').value = 'all';
   const models = [...new Set(rows.map(r=>r.model))].sort();
   id('model').replaceChildren(new Option('全部模型','*'),...models.map(m=>new Option(m || '未知模型',m)));
   id('role').value = '';
@@ -48,13 +55,13 @@ function loadExample() {
   sampleLog().split('\n').forEach((line,i)=>parser.push(line,1,i+1,'example.jsonl'));
   setBatch(parser.finish(), ['example.jsonl'], true);
 }
-for (const key of ['before','after','model','role','matched']) id(key).onchange = e => {
+for (const key of ['before','after','model','role','matched','gapFilter','matchGaps']) id(key).onchange = e => {
   const el = e.target, val = el.value;
   if (key === 'after' || key === 'before') {
     const other = key === 'after' ? 'before' : 'after';
     if (val === filters[other]) id(other).value = filters[other] = filters[key];
   }
-  filters[key] = key === 'matched' ? el.checked : val === '*' ? null : val;
+  filters[key] = el.type === 'checkbox' ? el.checked : val === '*' ? null : val;
   draw();
 };
 id('swap').onclick = () => {
@@ -96,6 +103,7 @@ id('help').onclick = () => {
   modal('使用说明',`<p>TraceFold 比较 Claude Code 的本地日志，帮助查找更新前后每次请求的缓存写入差异。</p>
     <h3>1. 找到项目日志</h3>${locations}<p>在“导入日志”中一次选择同一项目更新前后的多个 .jsonl 文件，或选择整个项目文件夹。自定义数据目录请使用对应路径。建议只选相关会话。</p>
     <h3>2. 选两个版本</h3><p>左侧是基准版，右侧是目标版。先看匹配结果，再关闭匹配核对总请求数。单个版本可看指标和大额写入。</p>
+    <p>用「响应间隔」查看某一组请求，单个版本也适用。开启「匹配相似请求」后，可再开启「按时间间隔匹配」，只将同一间隔组的请求配对。「样本说明」列出筛选后与纳入统计的分组汇总。</p>
     <h3>3. 分享汇总</h3><p>报告仅包含版本号、筛选范围和汇总统计。请先预览再自行分享。关闭或刷新页面即可清空导入内容。</p>
     <button class="link" id="getSample">下载合成示例 .jsonl</button>`);
   id('getSample').onclick = ()=>download(sampleLog(),'TraceFold-example.jsonl','application/x-ndjson');

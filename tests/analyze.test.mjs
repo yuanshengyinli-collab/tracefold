@@ -237,7 +237,7 @@ test('advice accounts for sample size, matched coverage, zero baseline and unkno
   assert.doesNotMatch(assess(rows), /短时写入/);
 });
 
-test('gaps use the entire chronological stream but isolate project, session and role', () => {
+test('gaps use the entire source stream but isolate project, session and role', () => {
   const rows = [
     row(4, B, { time: 303000, write: 99 }),
     row(1, B, { time: 1000 }), row(2, B, { time: 2000, model: 'sonnet' }),
@@ -245,9 +245,9 @@ test('gaps use the entire chronological stream but isolate project, session and 
     row(6, B, { time: 302000, project: 2 }), row(7, B, { time: null }),
   ];
   addGaps(rows);
-  assert.deepEqual(rows.map(r => r.gap), [301, null, 1, null, null, null, null]);
+  assert.deepEqual(rows.map(r => r.gapMs), [301_000, null, 1000, null, null, null, null]);
   const result = compare(rows, { before: null, after: B, model: 'opus', role: 'main' });
-  assert.equal(spikes(result)[0].gap, 301);
+  assert.equal(spikes(result)[0].gapMs, 301_000);
 });
 
 test('spikes rank only the selected comparison side and do not reorder it', () => {

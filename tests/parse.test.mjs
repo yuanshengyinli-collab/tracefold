@@ -120,7 +120,7 @@ test('isolates main, sidechain, agent IDs and separate subagent files', () => {
   parser.push(data(), 4, 1, 'agent-anonymous.jsonl');
   const { rows } = parser.finish();
   assert.deepEqual(rows.map(r => r.role), ['main', 'sub', 'sub', 'sub', 'sub', 'sub', 'sub']);
-  assert.deepEqual(rows.map(r => r.session), [1, 2, 3, 4, 3, 5, 6]);
+  assert.deepEqual(rows.map(r => r.session), [1, 0, 2, 3, 2, 4, 5]);
 });
 
 test('anonymizes paths and resolves relative project directories after reading all files', () => {
